@@ -12,7 +12,7 @@ export const INDEX = process.env.SERVICE_INDEX_NAME || "serviceType-expiresAt-in
 
 const CORS = {
   "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": process.env.ALLOWED_ORIGIN || "*",
+  "Access-Control-Allow-Origin": (process.env.ALLOWED_ORIGIN || "*").replace(/\/$/, ""),
   "Access-Control-Allow-Headers": "content-type",
   "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
 };

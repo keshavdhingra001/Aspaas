@@ -101,7 +101,9 @@ export function ProviderJobs({ config, onBack }) {
   const [busy, setBusy] = useState(false);
   const [lastSync, setLastSync] = useState(null);
 
-  const { serviceTypes, radiusKm, me } = config;
+  const { serviceTypes, radiusKm, me: initialMe } = config;
+  const { coords: liveCoords } = useGeolocation({ enableWatch: true });
+  const me = liveCoords || initialMe;
 
   const load = useCallback(async () => {
     try {
@@ -229,7 +231,7 @@ export function ProviderJobs({ config, onBack }) {
             </div>
           )}
           {lastSync && (
-            <p className="synced">Updated {lastSync.toLocaleTimeString()} · refreshes every 15s</p>
+            <p className="synced">🛰️ Live GPS active · Updated {lastSync.toLocaleTimeString()} · Refreshes every 15s</p>
           )}
         </div>
       )}
