@@ -1,0 +1,21 @@
+# Amplify Hosting build settings.
+# In the Amplify console this repo is a monorepo: set the app root to "frontend"
+# when prompted, or keep this file at the repo root and Amplify will use it.
+version: 1
+applications:
+  - appRoot: frontend
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*

@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Aspaas — multi-service local marketplace backend (HTTP API + Lambda + DynamoDB)
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: >-
+      Origin allowed to call the API. Use "*" while developing, then set it to
+      your Amplify URL (https://main.xxxx.amplifyapp.com) before the demo.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref ServiceRequestsTable
+        SERVICE_INDEX_NAME: serviceType-expiresAt-index
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  ServiceRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ServiceRequests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+        - AttributeName: serviceType
+          AttributeType: S
+        - AttributeName: expiresAt
+          AttributeType: N
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        # Lets a provider query "open requests for my service, not yet expired"
+        # without ever scanning the table.
+        - IndexName: serviceType-expiresAt-index
+          KeySchema:
+            - AttributeName: serviceType
+              KeyType: HASH
+            - AttributeName: expiresAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowHeaders: [content-type]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        MaxAge: 300
+
+  CreateRequestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: create-request.handler
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref ServiceRequestsTable
+      Events:
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /requests
+            Method: POST
+
+  ListNearbyRequestsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: list-nearby-requests.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ServiceRequestsTable
+        - Statement:
+            Effect: Allow
+            Action: [dynamodb:Query]
+            Resource: !Sub "${ServiceRequestsTable.Arn}/index/*"
+      Events:
+        List:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /requests
+            Method: GET
+
+  MarkCompletedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: mark-completed.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ServiceRequestsTable
+      Events:
+        Complete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /requests/{requestId}/complete
+            Method: PATCH
+
+Outputs:
+  ApiBaseUrl:
+    Description: Put this in the frontend as VITE_API_BASE_URL
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Value: !Ref ServiceRequestsTable
