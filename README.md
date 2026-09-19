@@ -1,4 +1,4 @@
-# Aspaas — multi-service local marketplace
+# Aspaas — map-based customer to service provider mapper with auto route optimization
 
 A map-based platform connecting customers who need a local service (scrap
 pickup, plumbing, electrical work) with nearby providers. Customers drop a pin
